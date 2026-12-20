@@ -20,7 +20,7 @@ Tài liệu theo dõi tiến độ thiết kế toàn bộ giao diện cho **Đ�
 | **GĐ 4** | Giao diện Quản trị & Dashboard (Sankey → Đơn) | `Quản trị` (Stitch) | P1 | 8 | `[x]` 8/8 |
 | **GĐ 5** | Màn hình hỗ trợ, Đối soát, PDF, Email & Demo | `Tài khoản`, `Quản trị`, `PDF`, `Email` (Stitch) | P2 + Demo | 12 | `[x]` 12/12 |
 | **GĐ 6** | Nối Prototype, Ghi chú API & Nghiệm thu bàn giao | Toàn bộ dự án | Bắt buộc | 6 | `[ ]` 0/6 |
-| **Tổng** | | **Figma + Stitch (23 nodes)** | | **47** | **87% (41/47)** |
+| **Tổng** | | **Figma + Stitch (29 đối tượng)** | | **47** | **87% Đã vẽ (41/47) · Chờ duyệt lại A2/A5/A6 & GĐ 6** |
 
 ---
 
@@ -68,7 +68,7 @@ Tài liệu theo dõi tiến độ thiết kế toàn bộ giao diện cho **Đ�
 - [x] **T2.4 — Bộ Status Badge tiếng Việt chuẩn hóa** `[P1]`
   - *Nội dung:* Thiết kế đủ 4 nhóm badge kèm icon/chữ và đặt tên biến thể theo mã API:
     - Thuê bao: `PENDING_ACTIVATION`, `ABANDONED`, `ACTIVE`, `PAUSED`, `PAST_DUE`, `CANCEL_REQUESTED` (*Đã yêu cầu hủy*), `CANCELLED`.
-    - Kỳ: `SCHEDULED`, `WAITING_STOCK`, `AWAITING_PAYMENT`, `PAYMENT_FAILED`, `VERIFYING`, `NEEDS_REVIEW`, `SKIPPED`, `PAID`, `CLOSED`.
+    - Kỳ: `SCHEDULED`, `WAITING_STOCK`, `AWAITING_PAYMENT`, `PAYMENT_FAILED`, `PAST_DUE` (*Quá hạn*), `VERIFYING`, `NEEDS_REVIEW`, `SKIPPED`, `PAID`, `CLOSED`. *(Ghi rõ điều kiện bật/khóa thử lại theo `retryAllowed`/`retryBlockedReason` và giữ hạn gốc khi đang xác minh).*
     - Đơn giao: `PREPARING`, `PACKING`, `SHIPPING`, `DELIVERED`, `DELIVERY_FAILED`.
     - Đối soát/Hoàn tiền: `ACCEPT_WITH_NEW_STOCK`, `REFUND_FULL`, `REFUND_PENDING`, `REFUNDED`.
   - *Done khi:* Khớp 100% nhãn tiếng Việt tại Mục 6 file phân công thiết kế. *(Đã hoàn thành tại `D1 - Design System (T2.1 - T2.5).md`)*
@@ -139,7 +139,7 @@ Tài liệu theo dõi tiến độ thiết kế toàn bộ giao diện cho **Đ�
   - *Nội dung:* Tham chiếu Apache ECharts. Sankey tách rõ số lượt chuyển (`changeCount = 3`) và số thuê bao duy nhất (`subscriptionCount = 2`), có tooltip hover & trạng thái khi chọn 1 luồng làm lọc chéo biểu đồ MRR.
   - *API ghi chú:* `GET /api/v1/admin/dashboard/plan-transitions`, `GET /api/v1/admin/dashboard/mrr`.
 - [x] **T4.3 — Biểu đồ Churn (Tỷ lệ rời bỏ)** `[P1 | 1440px]`
-  - *Nội dung:* Tab chuyển đổi `Theo chu kỳ` / `Theo kỳ đã trả`; tách hủy tự nguyện & tự hủy quá hạn; hiển thị riêng số ca *Chờ đánh giá* (`pendingCount`) và *Đang tạm dừng* (`pausedCount`).
+  - *Nội dung:* Tab chuyển đổi `Theo chu kỳ` (`Chờ đánh giá = 0`) / `Theo kỳ đã trả` (ví dụ: **11 ca, 1 chờ đánh giá, 10 đủ điều kiện, 2 rời bỏ = `20%`**); tách hủy tự nguyện & tự hủy quá hạn; hiển thị riêng số ca *Chờ đánh giá* (`pendingCount`) và *Đang tạm dừng* (`pausedCount`).
   - *API ghi chú:* `GET /api/v1/admin/dashboard/churn`.
 - [x] **T4.4 — Phễu chuyển đổi & Bảng CAC / LTV 90 ngày** `[P1 | 1440px]`
   - *Nội dung:* Biểu đồ phễu từ xem trang đích → mua hộp đầu theo UTM/thiết bị. Bảng CAC vs LTV 90 ngày hiển thị cỡ mẫu `n`, nhóm chưa đủ 90 ngày hiện *"Chưa đủ dữ liệu"*.
@@ -179,7 +179,7 @@ Tài liệu theo dõi tiến độ thiết kế toàn bộ giao diện cho **Đ�
   - *Nội dung:* Đổi mật khẩu (`PUT /api/v1/me/password`), Đăng xuất, bật/tắt nhận thư nông trại (`GET/PUT /api/v1/me/marketing-consent`) kèm trạng thái lưu thành công/lỗi thử lại.
 - [x] **T5.5 — Sổ địa chỉ** `[P2 | 390px]`
   - *Nội dung:* Danh sách, thêm, sửa, chọn địa chỉ; ghi chú rõ thời điểm áp dụng cho thuê bao; trạng thái sổ trống và địa chỉ ngoài vùng phục vụ.
-  - *API ghi chú:* `GET/POST/PATCH /api/v1/addresses`.
+  - *API ghi chú:* `GET /api/v1/addresses`, `POST /api/v1/addresses`, `PATCH /api/v1/addresses/{addressId}`.
 - [x] **T5.6 — Trang tra cứu chứng từ QR công khai** `[P2 | 390px]`
   - *Nội dung:* Không cần đăng nhập. Hiện số chứng từ, ngày phát hành, trạng thái `VALID` / `REVOKED` và mẫu `404` không tìm thấy; nhắc đăng nhập đúng tài khoản để tải bản đầy đủ.
   - *API ghi chú:* `GET /api/v1/invoices/verify/{verificationCode}`.
@@ -232,4 +232,5 @@ Tài liệu theo dõi tiến độ thiết kế toàn bộ giao diện cho **Đ�
 | 19/12/2026 | GĐ 4 (`T4.1`–`T4.8`) + GĐ 5 (`T5.1`, `T5.2`, `T5.6`, `T5.7`, `T5.10`, `T5.11`) | Cài Stitch CLI `0.14.2`, nạp `DESIGN.md` và dựng 8 màn hình trực quan trên Stitch (`11573841919932156514`): Admin Dashboard, Drill-down Thuê bao/Kỳ, Chi tiết Đơn, Đối soát 2 nhánh, PDF A4, Bộ Email, Trang QR & Hủy nhận thư Mobile. | **Xong 100% GĐ 4 (8/8) & 50% GĐ 5 (6/12) — Tổng 74% (35/47).** Còn lại `T5.3`–`T5.5`, `T5.8`, `T5.9`, `T5.12`. |
 | 19/12/2026 | Hoàn tất 100% GĐ 5 + Đồng bộ toàn bộ GĐ 3 lên Stitch | Hoàn thành 4 màn hình cuối GĐ 5 (`T5.3`, `T5.4`, `T5.5`, `T5.8`, `T5.9`, `T5.12`) và chuyển toàn bộ 10 màn hình GĐ 3 (`T3.1`–`T3.12`) từ Figma sang Stitch — tổng cộng **23 nodes** (1 Design System + 22 màn hình) trên cùng 1 canvas Stitch. | **Xong 100% GĐ 1 → GĐ 5 (41/47 — 87%).** Chỉ còn GĐ 6 (Nghiệm thu/Prototype) hoặc chuyển thẳng sang code Next.js. |
 | 19/12/2026 | Nâng cấp UX/UI (4 nhóm chuẩn ngành) | Tinh chỉnh trực tiếp 9 màn hình trọng tâm trên Stitch theo chuẩn *Trade Coffee, Blue Bottle, Stripe Billing, Baremetrics, ChartMogul*: thẻ chọn cảm quan, "Khớp 96%", badge "Phổ biến nhất", stepper 3 bước Checkout + trust signals, timeline lịch sử kỳ, Hero 4 KPI + Sankey làm mờ luồng phụ + tooltip `ⓘ` công thức, stepper 2 bước Đối soát, hairline PDF A4 & Email. | Đã xem trước trên Stitch. Sẵn sàng chốt thiết kế & bắt tay code Frontend Next.js. |
-| 20/12/2026 | Sửa toàn bộ biên bản nghiệm thu (`A1`–`A6` & Mục 3) | Sửa tại chỗ 17 màn hình hiện có theo đúng 4 bộ dữ liệu mẫu Mục 4 (`SUB-001/ORD-001/ORD-002`, `SUB-003` quá hạn `D0→D+2→D+5`, `SUB-004/VNP12345` đối soát, `SUB-005 & SUB-006` Sankey `520.000 đ` MRR), chuẩn hóa `30/18/12 SKU`, bỏ mã kỹ thuật, sửa trang công khai QR/Hủy nhận thư đúng API, sửa touch target `44×44px` và **bổ sung đủ 6 khung Mobile `390px`** còn thiếu (tổng **29 nodes**). | Đã xử lý toàn bộ góp ý biên bản rà soát. Sẵn sàng nghiệm thu lại & chuyển sang code Next.js. |
+| 20/12/2026 | Sửa toàn bộ biên bản nghiệm thu (`A1`–`A6` & Mục 3) | Sửa tại chỗ 17 màn hình hiện có theo đúng 4 bộ dữ liệu mẫu Mục 4 (`SUB-001/ORD-001/ORD-002`, `SUB-003` quá hạn `D0→D+2→D+5`, `SUB-004/VNP12345` đối soát, `SUB-005 & SUB-006` Sankey `520.000 đ` MRR), chuẩn hóa `30/18/12 SKU`, bỏ mã kỹ thuật, sửa trang công khai QR/Hủy nhận thư đúng API, sửa touch target `44×44px` và **bổ sung đủ 6 khung Mobile `390px`** còn thiếu (tổng **29 đối tượng**). | Trạng thái: Đã vẽ xong trên Stitch; giữ `A2`, `A5`, `A6` ở trạng thái chờ kiểm tra lại sau đợt chỉnh sửa theo phiếu `20/12`. |
+| 20/12/2026 | Thực hiện Phiếu chỉnh sửa 6 mục (`Mục 1–6`) | Cập nhật tài liệu (tương phản `#6F3B24` `9,02:1` / `#6E6660` `5,63:1`, `PAST_DUE` kỳ, `PATCH /api/v1/addresses/{addressId}`, bảng tổng `29` đối tượng, Sankey `SUB-005/006`, Churn `20%`) và sửa toàn bộ màn hình Stitch theo Mục 1–5. | Đã hoàn thiện phần vẽ & đồng bộ; chờ kiểm tra lại `A2`, `A5`, `A6` và nối 2 link prototype (`T6.1`–`T6.6`). |

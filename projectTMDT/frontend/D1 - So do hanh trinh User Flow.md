@@ -123,15 +123,15 @@ flowchart TD
     AdminDash["Admin Dashboard (Bộ lọc: Ngày UTC+7, Gói, Chu kỳ, Kênh + Filter Chips)"]
     AdminDash --> Charts["Các khối biểu đồ ECharts: Sankey, MRR, Churn, Phễu, CAC/LTV 90 ngày, Kho SKU, Cảnh báo"]
 
-    Charts -->|"Bấm 1 luồng Sankey (vd: 3 lượt chuyển / 2 thuê bao)"| CrossFilter["Lọc chéo MRR theo drilldownFilter của phân đoạn"]
-    CrossFilter -->|"Mở danh sách thuê bao"| SubDrill["Danh sách thuê bao phân đoạn (Đúng 2 dòng, 1 dòng/thuê bao)"]
-    CrossFilter -->|"Mở danh sách đơn"| OrderDrill["Danh sách đơn phân đoạn (Lọc theo ngày thanh toán appliedAt)"]
+    Charts -->|"Bấm 1 luồng Sankey (3 lượt chuyển / 2 thuê bao: SUB-005 & SUB-006)"| CrossFilter["Lọc chéo MRR theo phân đoạn (2 x 260.000 = 520.000 đ/tháng)"]
+    CrossFilter -->|"Mở danh sách thuê bao"| SubDrill["Danh sách thuê bao phân đoạn (Đúng 2 dòng: SUB-005 & SUB-006)"]
+    CrossFilter -->|"Mở bảng đơn dùng chung"| OrderDrill["Bảng đơn giao (Lọc theo appliedAt · Cảnh báo giao thất bại mở đơn Giao thất bại)"]
 
-    SubDrill -->|"Chọn 1 thuê bao"| AdminSubDetail["Chi tiết thuê bao (Gói, trạng thái, paidPeriodCount, lịch sử kỳ)"]
-    AdminSubDetail -->|"Mở kỳ có 2 lần thu"| AdminPeriodPaid["Chi tiết kỳ PAID: Lần 1 FAILED, Lần 2 SUCCEEDED -> Chỉ 1 nút mở đơn"]
-    AdminSubDetail -->|"Mở kỳ SKIPPED"| AdminPeriodSkip["Chi tiết kỳ SKIPPED: Hiện skipReason, ẩn nút mở đơn"]
+    SubDrill -->|"Chọn SUB-005"| AdminSubDetail["Chi tiết đúng hồ sơ SUB-005 (Gói Mix, trạng thái, paidPeriodCount, lịch sử kỳ)"]
+    AdminSubDetail -->|"Mở kỳ có 2 lần thu"| AdminPeriodPaid["Chi tiết kỳ PAID của SUB-005: Lần 1 FAILED, Lần 2 SUCCEEDED -> Chỉ 1 nút mở đơn #ORD-005"]
+    AdminSubDetail -->|"Mở kỳ SKIPPED"| AdminPeriodSkip["Chi tiết kỳ SKIPPED của SUB-005: Hiện lý do bỏ qua, ẩn nút mở đơn"]
 
-    AdminPeriodPaid -->|"Mở đơn"| AdminOrderDetail["Chi tiết đơn giao (Cập nhật tiến độ nếu có quyền)"]
+    AdminPeriodPaid -->|"Mở đơn"| AdminOrderDetail["Chi tiết đơn giao #ORD-005 (Cập nhật tiến độ nếu có quyền)"]
     OrderDrill --> AdminOrderDetail
 
     AdminOrderDetail -->|"Quay lại"| BackSub["Khôi phục đúng danh sách, bộ lọc, số trang và vị trí cuộn"]

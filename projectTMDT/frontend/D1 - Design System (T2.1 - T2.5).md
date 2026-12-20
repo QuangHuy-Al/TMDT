@@ -11,7 +11,7 @@ Tài liệu này hoàn thiện toàn bộ **Giai đoạn 2 (`T2.1` → `T2.5`)**
 
 | Token | Vai trò | Mã HEX | Tương phản chuẩn |
 |---|---|---|---|
-| `brand/primary` | Nút chính, CTA, điểm nhấn cà phê rang | `#6F3B24` | `8,5:1` trên `#FFFFFF` |
+| `brand/primary` | Nút chính, CTA, điểm nhấn cà phê rang | `#6F3B24` | `9,02:1` trên `#FFFFFF` |
 | `brand/primary-hover` | Trạng thái hover nút chính | `#552B19` | `11,4:1` trên `#FFFFFF` |
 | `brand/primary-soft` | Nền badge/tag nhẹ của gói | `#F5EBE4` | Chữ `#552B19` (`9,8:1`) |
 | `brand/tea` | Điểm nhấn dòng sản phẩm Trà | `#2B5B44` | `7,9:1` trên `#FFFFFF` |
@@ -21,7 +21,7 @@ Tài liệu này hoàn thiện toàn bộ **Giai đoạn 2 (`T2.1` → `T2.5`)**
 | `surface/card` | Nền thẻ, bảng, modal | `#FFFFFF` | Viền `#E5E0D8` (Store) / `#E5E7EB` (Admin) |
 | `text/primary` | Tiêu đề, nội dung chính | `#1F1B18` | `16,9:1` trên `#FFFFFF` |
 | `text/secondary` | Mô tả phụ, nhãn trường | `#57504B` | `7,6:1` trên `#FFFFFF` |
-| `text/muted` | Chú thích nhỏ, placeholder | `#6E6660` | `5,4:1` trên `#FFFFFF` |
+| `text/muted` | Chú thích nhỏ, placeholder | `#6E6660` | `5,63:1` trên `#FFFFFF` |
 
 ### 2. Bảng màu ngữ nghĩa (Semantic Status Colors)
 | Token | Nền (Soft) | Chữ / Icon (Strong) | Viền (Border) | Tương phản chữ/nền |
@@ -104,11 +104,14 @@ Quy tắc đặt tên biến thể Figma: `StatusBadge / <Nhóm> / <MÃ_TRẠNG_
 | `WAITING_STOCK` | Chờ hàng | `PackageSearch` | `status/warning` |
 | `AWAITING_PAYMENT` | Chờ thanh toán | `CreditCard` | `status/info` |
 | `PAYMENT_FAILED` | Thanh toán thất bại | `AlertCircle` | `status/danger` |
+| `PAST_DUE` | Quá hạn | `AlertTriangle` | `status/danger` |
 | `VERIFYING` | Đang xác minh | `Loader2` | `status/info` |
 | `NEEDS_REVIEW` | Cần đối soát | `ShieldAlert` | `status/warning` |
 | `SKIPPED` | Đã bỏ qua kỳ này | `SkipForward` | `status/neutral` |
 | `PAID` | Đã thanh toán | `CheckCircle` | `status/success` |
 | `CLOSED` | Đã đóng kỳ | `Archive` | `status/neutral` |
+
+> **Quy tắc nút thử lại trên kỳ `PAST_DUE`:** Chỉ bật nút *"Thử lại thanh toán"* khi `retryAllowed = true`; khi `retryAllowed = false`, khóa nút và giải thích theo `retryBlockedReason` (`PAYMENT_VERIFYING`, `PAYMENT_REVIEW_PENDING`, `PERIOD_ALREADY_PAID`, `RETRY_WINDOW_CLOSED`, `CANCEL_REQUESTED`). Riêng khi đang xác minh (`VERIFYING`), giữ nguyên hạn gốc `pastDueUntil` và hiển thị giải thích việc hoãn tự hủy.
 
 ### Nhóm 3 — Trạng thái Đơn giao (`DeliveryOrder`)
 | Mã API | Nhãn tiếng Việt | Icon gợi ý | Tông màu |

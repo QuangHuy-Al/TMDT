@@ -267,29 +267,29 @@ Mỗi wireframe chốt rõ: **cấu trúc phân vùng (layout zones)**, **thông
 ### 2. Chuỗi Drill-down: Danh sách thuê bao → Chi tiết thuê bao/kỳ → Đơn giao
 
 ```text
-[ Bước 1: Danh sách thuê bao phân đoạn (Từ luồng Sankey 3 lượt / 2 thuê bao) ]
+[ Bước 1: Danh sách thuê bao phân đoạn (Từ luồng Sankey 3 lượt / 2 thuê bao: SUB-005 & SUB-006) ]
 +-------------------------------------------------------------------------+
-| [<- Về Dashboard]  Phân đoạn: Gói A -> Gói B (2 thuê bao)  [Xóa tất cả] |
-| Tab: [Thuê bao (2)]  [Đơn đã thanh toán theo phân đoạn]                 |
+| [<- Về Dashboard]  Phân đoạn: Gói A -> Gói B (MRR: 520.000 đ) [Xóa tất] |
+| Tab: [Thuê bao (2)]  [Bảng đơn giao dùng chung]                         |
 +-------------------------------------------------------------------------+
 | Mã thuê bao | Gói hiện tại | Chu kỳ  | Trạng thái | Ngày chuyển gần nhất|
-| SUB-001     | Gói B        | 2 tuần  | Hoạt động  | 12/06/2026 [Chi tiết]|
-| SUB-002     | Gói B        | 1 tháng | Tạm dừng   | 10/06/2026 [Chi tiết]|
+| SUB-005     | Hộp Mix 260k | 1 tháng | Hoạt động  | 12/06/2026 [Chi tiết]|
+| SUB-006     | Hộp Mix 260k | 1 tháng | Hoạt động  | 10/06/2026 [Chi tiết]|
 +-------------------------------------------------------------------------+
-*(Khi mở SUB-001 rồi bấm Quay lại -> giữ nguyên bộ lọc, trang & vị trí cuộn)*
+*(Khi mở SUB-005 -> mở đúng hồ sơ SUB-005; bấm Quay lại -> giữ bộ lọc, trang & cuộn)*
 
-[ Bước 2: Chi tiết thuê bao & Chi tiết kỳ (Admin) ]
+[ Bước 2: Chi tiết đúng hồ sơ SUB-005 & Chi tiết kỳ (Admin) ]
 +-------------------------------------------------------------------------+
-| [<- Quay lại danh sách (giữ lọc)]    HỒ SƠ THUÊ BAO: SUB-001            |
-| Gói B · 2 tuần · [Đang hoạt động] · Đã thanh toán: 2 kỳ                 |
+| [<- Quay lại danh sách (giữ lọc)]    HỒ SƠ THUÊ BAO: SUB-005            |
+| Hộp Mix · 1 tháng (theo ngày neo) · [Đang hoạt động] · Đã trả: 2 kỳ     |
 +------------------------------------+------------------------------------+
 | DANH SÁCH KỲ (sequenceNo giảm dần) | CHI TIẾT KỲ ĐANG CHỌN (Kỳ #2)      |
 | > Kỳ #3 | SKIPPED | 0 đ            | Trạng thái: [Đã thanh toán]        |
-| * Kỳ #2 | PAID    | 260.000 đ      | Tổng tiền: 260.000 đ               |
+| * Kỳ #2 | PAID    | 280.000 đ      | Tiền hộp 260k + Ship 20k = 280k    |
 |   Kỳ #1 | PAID    | 185.000 đ      | Các lần thử:                       |
 |                                    | 1. AUTO · 10/06 · FAILED (DECLINED)|
 | *(Nếu chọn Kỳ #3 SKIPPED:          | 2. AUTO · 12/06 · SUCCEEDED [Áp]   |
-|   Hiện skipReason & ẩn nút mở đơn)*| Đơn giao: [Mở đơn #ORD-002 ->]     |
+|   Hiện lý do & ẩn nút mở đơn)*     | Đơn giao: [Mở đơn #ORD-005 ->]     |
 +------------------------------------+------------------------------------+
 ```
 
