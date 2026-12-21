@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --brand-primary: #6f3b24;
+  --brand-primary-hover: #552b19;
+  --brand-primary-soft: #f5ebe4;
+  --brand-tea: #2b5b44;
+  --brand-tea-soft: #e7f3ec;
+
+  --surface-store-bg: #faf7f2;
+  --surface-admin-bg: #f4f5f7;
+  --surface-card: #ffffff;
+  --border-store: #e5e0d8;
+  --border-admin: #e5e7eb;
+
+  --text-primary: #1f1b18;
+  --text-secondary: #57504b;
+  --text-muted: #6e6660;
+
+  --status-success-bg: #ecfdf3;
+  --status-success-fg: #065f46;
+  --status-success-bd: #a7f3d0;
+  --status-warning-bg: #fffbeb;
+  --status-warning-fg: #92400e;
+  --status-warning-bd: #fde68a;
+  --status-danger-bg: #fef2f2;
+  --status-danger-fg: #991b1b;
+  --status-danger-bd: #fecaca;
+  --status-info-bg: #eff6ff;
+  --status-info-fg: #1e40af;
+  --status-info-bd: #bfdbfe;
+  --status-neutral-bg: #f3f4f6;
+  --status-neutral-fg: #374151;
+  --status-neutral-bd: #d1d5db;
+}
+
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-primary-soft: var(--brand-primary-soft);
+  --color-brand-tea: var(--brand-tea);
+  --color-brand-tea-soft: var(--brand-tea-soft);
+  --color-store-bg: var(--surface-store-bg);
+  --color-admin-bg: var(--surface-admin-bg);
+  --font-sans: var(--font-be-vietnam-pro), system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--surface-store-bg);
+  color: var(--text-primary);
+  font-family: var(--font-be-vietnam-pro), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
