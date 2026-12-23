@@ -1,0 +1,7 @@
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+d1:
+  local-test-mode: true

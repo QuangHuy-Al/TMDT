@@ -1,17 +1,49 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, QrCode, Search, XCircle, AlertTriangle } from "lucide-react";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
-import { PUBLIC_INVOICES } from "@/lib/mock-data";
+import { DELIVERY_ORDERS, PUBLIC_INVOICES } from "@/lib/mock-data";
+import { demoOrders, useDemoCheckouts } from "@/lib/checkout-demo";
+import { apiRequest, ApiClientError } from "@/lib/api";
+import { API_CHECKOUT_ENABLED, UUID_PATTERN, errorMessage, formatCalendarDay } from "@/lib/checkout-api";
+import type { ApiInvoiceStatus } from "@/lib/checkout-api";
 
-export default function PublicQrVerifyPage() {
-  const [code, setCode] = useState("CT-2026-0001");
-  const [submittedCode, setSubmittedCode] = useState("CT-2026-0001");
+export default function PublicQrVerifyPage({ searchParams }: PageProps<"/tra-cuu-qr">) {
+  const { code } = use(searchParams);
+  const router = useRouter();
+  const checkouts = useDemoCheckouts();
+  const submittedCode = typeof code === "string" ? code.trim().toUpperCase() : "";
+  const online = API_CHECKOUT_ENABLED && UUID_PATTERN.test(submittedCode);
+  const [lookup, setLookup] = useState<{ code: string; invoice?: ApiInvoiceStatus; error?: string }>();
+  useEffect(() => {
+    if (!online) return;
+    let active = true;
+    apiRequest<ApiInvoiceStatus>(`/api/v1/invoices/verify/${encodeURIComponent(submittedCode)}`).then(
+      (invoice) => { if (active) setLookup({ code: submittedCode, invoice }); },
+      (error: unknown) => {
+        if (!active) return;
+        setLookup({
+          code: submittedCode,
+          error: error instanceof ApiClientError && error.status === 404
+            ? "Không tìm thấy mã chứng từ hợp lệ (404)." : errorMessage(error),
+        });
+      },
+    );
+    return () => { active = false; };
+  }, [online, submittedCode]);
+  const order = [...DELIVERY_ORDERS, ...demoOrders(checkouts)].find((item) =>
+    item.verificationCode.toUpperCase() === submittedCode || item.documentNo.toUpperCase() === submittedCode);
+  const documentNo = order?.documentNo ?? submittedCode;
+  const demoRecord = Object.hasOwn(PUBLIC_INVOICES, documentNo) ? PUBLIC_INVOICES[documentNo]
+    : order && { documentNo, issuedAt: order.confirmedAt.match(/\d{2}\/\d{2}\/\d{4}/)?.[0], status: "VALID" };
+  const liveLookup = lookup?.code === submittedCode ? lookup : undefined;
+  const record = online ? liveLookup?.invoice : demoRecord;
 
-  const record = PUBLIC_INVOICES[submittedCode.trim().toUpperCase()] || null;
+  const lookupHref = (value: string) => `/tra-cuu-qr?code=${encodeURIComponent(value.trim())}`;
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
@@ -31,16 +63,20 @@ export default function PublicQrVerifyPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setSubmittedCode(code);
+              const value = new FormData(e.currentTarget).get("code");
+              if (typeof value === "string") router.push(lookupHref(value), { scroll: false });
             }}
             className="mt-5 flex gap-2"
           >
             <input
               type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Nhập mã chứng từ (vd: CT-2026-0001)"
-              className="h-11 flex-1 rounded-xl border border-[#D1D5DB] px-3.5 text-sm tabular-nums"
+              key={submittedCode}
+              name="code"
+              defaultValue={submittedCode}
+              aria-label="Mã xác thực chứng từ"
+              required
+              placeholder="Nhập mã xác thực"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-[#D1D5DB] px-3.5 text-sm tabular-nums"
             />
             <button
               type="submit"
@@ -57,22 +93,19 @@ export default function PublicQrVerifyPage() {
               ["CT-2026-0003", "Mẫu Đã thu hồi"],
               ["CT-INVALID", "Mẫu Không tìm thấy (404)"],
             ].map(([c, label]) => (
-              <button
+              <Link
                 key={c}
-                type="button"
-                onClick={() => {
-                  setCode(c);
-                  setSubmittedCode(c);
-                }}
-                className="min-h-[36px] rounded-full border border-[#E5E0D8] bg-[#FAF7F2] px-3 font-medium text-[#57504B]"
+                href={lookupHref(c)}
+                scroll={false}
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[#E5E0D8] bg-[#FAF7F2] px-3 font-medium text-[#57504B]"
               >
                 {label}
-              </button>
+              </Link>
             ))}
           </div>
 
-          <div className="mt-6 rounded-xl border border-[#E5E0D8] bg-[#FAF7F2] p-5">
-            {record ? (
+          {submittedCode && <div className="mt-6 rounded-xl border border-[#E5E0D8] bg-[#FAF7F2] p-5" aria-live="polite">
+            {online && !liveLookup ? <p role="status">Đang tra cứu chứng từ…</p> : record ? (
               <div className="space-y-3 text-sm tabular-nums">
                 <div className="flex items-center justify-between">
                   <span className="text-[#57504B]">Số chứng từ</span>
@@ -80,7 +113,7 @@ export default function PublicQrVerifyPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[#57504B]">Ngày phát hành</span>
-                  <strong className="text-[#1F1B18]">{record.issuedAt}</strong>
+                  <strong className="text-[#1F1B18]">{online && record.issuedAt ? formatCalendarDay(record.issuedAt) : record.issuedAt}</strong>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[#57504B]">Trạng thái</span>
@@ -98,10 +131,10 @@ export default function PublicQrVerifyPage() {
             ) : (
               <div className="flex items-center gap-3 text-sm text-[#991B1B]">
                 <XCircle className="h-5 w-5 shrink-0" />
-                <span>Không tìm thấy mã chứng từ hợp lệ trong hệ thống (404).</span>
+                <span>{online ? liveLookup?.error : "Không tìm thấy mã chứng từ hợp lệ trong hệ thống (404)."}</span>
               </div>
             )}
-          </div>
+          </div>}
 
           <p className="mt-5 text-center text-xs text-[#6E6660]">
             Chủ đơn hàng muốn tải bản PDF đầy đủ?{" "}

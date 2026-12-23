@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Clock, Lock, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import { StoreHeader } from "@/components/StoreHeader";
@@ -9,39 +10,70 @@ import { useCart } from "@/context/CartContext";
 import { SAMPLE_ADDRESSES } from "@/lib/mock-data";
 import { formatCycle, formatVnd } from "@/lib/format";
 import { trackEvent } from "@/lib/api";
+import { ApiCheckout } from "@/components/ApiCheckout";
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
+import {
+  createDemoCheckout, demoResultHref, formatCheckoutExpiry, getBlockingCheckout,
+  getCheckoutPrice, getDemoSchedule, startDemoPayment, useDemoCheckouts,
+} from "@/lib/checkout-demo";
 
 export default function CheckoutPage() {
+  return API_CHECKOUT_ENABLED ? <ApiCheckout /> : <DemoCheckoutPage />;
+}
+
+function DemoCheckoutPage() {
   const router = useRouter();
   const { cart } = useCart();
 
   const [selectedAddrId, setSelectedAddrId] = useState(SAMPLE_ADDRESSES[0].addressId);
   const [promoAlreadyUsed, setPromoAlreadyUsed] = useState(false);
   const [addressError, setAddressError] = useState<"NONE" | "OUTSIDE" | "LOOKUP_503">("NONE");
-  const [consentRenewal, setConsentRenewal] = useState(true);
-  const [sessionCreated, setSessionCreated] = useState(true);
-  const [secondsLeft, setSecondsLeft] = useState(14 * 60 + 32);
+  const [consentRenewal, setConsentRenewal] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+  const checkouts = useDemoCheckouts();
+  const latestCheckout = checkouts.at(-1);
+  const session = latestCheckout && JSON.stringify(latestCheckout.cart) === JSON.stringify(cart)
+    ? latestCheckout : undefined;
+  const lastAttempt = session?.attempts.at(-1);
+  const blockingAttempt = getBlockingCheckout(checkouts)?.attempts.at(-1);
+  const confirmed = Boolean(session);
 
   useEffect(() => {
     trackEvent("begin_checkout", { planSlug: cart.planSlug });
   }, [cart.planSlug]);
 
   useEffect(() => {
-    if (!sessionCreated || secondsLeft <= 0) return;
-    const t = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(t);
-  }, [sessionCreated, secondsLeft]);
+    if (!session || lastAttempt?.status === "PAID") return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [session, lastAttempt?.status]);
 
-  const addr = SAMPLE_ADDRESSES.find((a) => a.addressId === selectedAddrId) || SAMPLE_ADDRESSES[0];
-  const addonsVnd = cart.addons.reduce((s, a) => s + a.unitPriceVnd * a.quantity, 0);
-  const discountVnd = promoAlreadyUsed ? 0 : Math.floor(cart.recurringBoxVnd * 0.5);
-  const shippingVnd = addressError === "NONE" ? addr.shippingVnd : 0;
-  const totalTodayVnd = cart.recurringBoxVnd + addonsVnd + shippingVnd - discountVnd;
+  const addr = session?.address ?? SAMPLE_ADDRESSES.find((a) => a.addressId === selectedAddrId) ?? SAMPLE_ADDRESSES[0];
+  const alreadyUsed = session?.promotionAlreadyUsed ?? promoAlreadyUsed;
+  const validAddress = addressError === "NONE" && addr.serviceable;
+  const { addonsVnd, discountVnd, shippingVnd, totalVnd } = getCheckoutPrice(cart, validAddress ? addr.shippingVnd : 0, alreadyUsed);
   const nextRecurringVnd = cart.recurringBoxVnd + shippingVnd;
+  const schedule = getDemoSchedule(cart.cycle);
 
-  const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
-  const secs = String(secondsLeft % 60).padStart(2, "0");
-  const expired = sessionCreated && secondsLeft === 0;
-  const canPay = consentRenewal && addressError === "NONE" && !expired;
+  const secondsLeft = session && now !== null ? Math.max(0, Math.ceil((session.expiresAt - now) / 1000)) : null;
+  const countdown = secondsLeft === null ? "…" : `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  const expired = secondsLeft === 0;
+  const completed = lastAttempt?.status === "PAID";
+  const resultAttempt = blockingAttempt ?? (completed ? lastAttempt : undefined);
+  const canCreate = (consentRenewal || confirmed) && validAddress && !resultAttempt;
+  const canPay = confirmed && secondsLeft !== null && !expired && !resultAttempt;
+
+  function confirmCheckout() {
+    if (!canCreate) return;
+    const created = createDemoCheckout(cart, addr, alreadyUsed);
+    if (created) setNow(null);
+  }
+
+  function continueToPayment() {
+    if (!session || !canPay) return;
+    const txnRef = startDemoPayment(session.id);
+    if (txnRef) router.push(demoResultHref(txnRef));
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
@@ -61,19 +93,21 @@ export default function CheckoutPage() {
           <div className="flex flex-wrap gap-2 text-xs">
             <button
               type="button"
+              disabled={confirmed || Boolean(blockingAttempt)}
               onClick={() => setPromoAlreadyUsed((v) => !v)}
-              className="min-h-[36px] rounded-lg border border-[#E5E0D8] bg-white px-2.5 font-medium text-[#57504B]"
+              className="min-h-[44px] rounded-lg border border-[#E5E0D8] bg-white px-2.5 font-medium text-[#57504B] disabled:opacity-50"
             >
-              {promoAlreadyUsed ? "Đang xem: Đã dùng ưu đãi (305k)" : "Thử nhánh: Đã dùng ưu đãi 50%"}
+              {alreadyUsed ? "Đang xem: Đã dùng ưu đãi" : "Thử nhánh: Đã dùng ưu đãi 50%"}
             </button>
             <button
               type="button"
+              disabled={confirmed || Boolean(blockingAttempt)}
               onClick={() =>
                 setAddressError((v) =>
                   v === "NONE" ? "OUTSIDE" : v === "OUTSIDE" ? "LOOKUP_503" : "NONE"
                 )
               }
-              className="min-h-[36px] rounded-lg border border-[#E5E0D8] bg-white px-2.5 font-medium text-[#57504B]"
+              className="min-h-[44px] rounded-lg border border-[#E5E0D8] bg-white px-2.5 font-medium text-[#57504B] disabled:opacity-50"
             >
               Thử lỗi địa chỉ: {addressError === "NONE" ? "Hợp lệ" : addressError === "OUTSIDE" ? "Ngoài 10 km" : "Lỗi định vị 503"}
             </button>
@@ -81,34 +115,40 @@ export default function CheckoutPage() {
         </div>
 
         {/* 15-minute Countdown Banner */}
-        {sessionCreated && (
+        {session && !resultAttempt && (
           <div
             className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold tabular-nums ${
-              expired
+              secondsLeft !== null && secondsLeft <= 180
                 ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-                : secondsLeft <= 180
-                  ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
-                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
             }`}
           >
             <span className="flex items-center gap-2">
               <Clock className="h-4 w-4 shrink-0" />
               {expired
                 ? "Phiên giữ hàng 15 phút đã hết hạn. Vui lòng tạo phiên mới để kiểm tra lại tồn kho và giá."
-                : `Đang giữ hàng cho phiên checkout này — Còn lại: ${mins}:${secs} (Hết hạn lúc 09:15 UTC+7)`}
+                : `Giữ hàng mô phỏng · Còn lại: ${countdown} · Hết hạn ${formatCheckoutExpiry(session.expiresAt)} (UTC+7)`}
             </span>
             {expired && (
               <button
                 type="button"
-                onClick={() => {
-                  setSecondsLeft(15 * 60);
-                  setSessionCreated(true);
-                }}
+                disabled={!canCreate}
+                onClick={confirmCheckout}
                 className="min-h-[40px] rounded-lg bg-[#991B1B] px-3 text-xs font-semibold text-white"
               >
                 Tạo phiên mới
               </button>
             )}
+          </div>
+        )}
+
+        {resultAttempt && (
+          <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E]">
+            {resultAttempt.status === "NEEDS_REVIEW" ? "Khoản thu đang chờ đối soát. "
+              : resultAttempt.status === "VERIFYING" ? "Lần thanh toán trước đang được xác minh. " : "Phiên này đã được thanh toán. "}
+            <Link href={demoResultHref(resultAttempt.txnRef)} className="font-semibold underline">
+              Xem kết quả giao dịch
+            </Link>
           </div>
         )}
 
@@ -124,6 +164,7 @@ export default function CheckoutPage() {
                 </h2>
                 <button
                   type="button"
+                  disabled={confirmed || Boolean(blockingAttempt)}
                   onClick={() =>
                     setSelectedAddrId((id) =>
                       id === SAMPLE_ADDRESSES[0].addressId
@@ -131,7 +172,7 @@ export default function CheckoutPage() {
                         : SAMPLE_ADDRESSES[0].addressId
                     )
                   }
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#6F3B24] px-4 text-sm font-semibold text-[#552B19] hover:bg-[#F5EBE4]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#6F3B24] px-4 text-sm font-semibold text-[#552B19] hover:bg-[#F5EBE4] disabled:opacity-50"
                 >
                   Thay đổi
                 </button>
@@ -188,15 +229,16 @@ export default function CheckoutPage() {
               </h2>
               <ul className="mt-3 space-y-1.5 text-sm text-[#57504B] tabular-nums">
                 <li>• Chu kỳ đã chọn: <strong>{formatCycle(cart.cycle)}</strong></li>
-                <li>• Hộp đầu dự kiến giao: <strong>15/12/2026</strong> (sau 2 ngày kể từ thanh toán 13/12/2026)</li>
-                <li>• Mốc chốt kỳ tiếp theo: <strong>09:00 ngày 27/12/2026 (UTC+7)</strong> (trước ngày giao 2 ngày)</li>
-                <li>• Kỳ gia hạn tiếp theo: Thu <strong>27/12/2026</strong> · Giao dự kiến <strong>29/12/2026</strong> ({formatVnd(nextRecurringVnd)})</li>
+                <li>• Hộp đầu dự kiến giao: <strong>{schedule.firstDeliveryOn}</strong> (sau 2 ngày kể từ thanh toán mẫu {schedule.paidOn})</li>
+                <li>• Mốc chốt kỳ tiếp theo: <strong>09:00 ngày {schedule.nextChargeOn} (UTC+7)</strong> (trước ngày giao 2 ngày)</li>
+                <li>• Kỳ gia hạn tiếp theo: Thu <strong>{schedule.nextChargeOn}</strong> · Giao dự kiến <strong>{schedule.nextDeliveryOn}</strong> ({formatVnd(nextRecurringVnd)})</li>
               </ul>
 
               <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-[#E5E0D8] bg-[#FAF7F2] p-3.5">
                 <input
                   type="checkbox"
-                  checked={consentRenewal}
+                  checked={consentRenewal || confirmed}
+                  disabled={confirmed || Boolean(blockingAttempt)}
                   onChange={(e) => setConsentRenewal(e.target.checked)}
                   className="mt-0.5 h-5 w-5 accent-[#6F3B24]"
                 />
@@ -206,7 +248,7 @@ export default function CheckoutPage() {
                 </span>
               </label>
 
-              {!consentRenewal && (
+              {!consentRenewal && !confirmed && (
                 <p className="mt-2 text-xs font-semibold text-[#991B1B]">
                   Vui lòng tick đồng ý liên kết phương thức thanh toán định kỳ để mở khóa nút thanh toán.
                 </p>
@@ -233,7 +275,7 @@ export default function CheckoutPage() {
                   <span className="font-semibold text-[#1F1B18]">{formatVnd(shippingVnd)}</span>
                 </div>
 
-                {promoAlreadyUsed ? (
+                {alreadyUsed ? (
                   <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#92400E]">
                     Đã dùng ưu đãi 50% hộp đầu — Áp dụng nguyên giá hộp.
                   </div>
@@ -250,7 +292,7 @@ export default function CheckoutPage() {
               <div className="mt-5 border-t border-[#E5E0D8] pt-4 tabular-nums">
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-bold text-[#1F1B18]">TỔNG HÔM NAY</span>
-                  <span className="text-2xl font-bold text-[#6F3B24]">{formatVnd(totalTodayVnd)}</span>
+                  <span className="text-2xl font-bold text-[#6F3B24]">{validAddress ? formatVnd(totalVnd) : "Chưa xác định"}</span>
                 </div>
                 <div className="mt-3 rounded-xl bg-[#FAF7F2] p-3 text-xs text-[#57504B]">
                   Từ kỳ sau (đã loại phụ kiện mua 1 lần):{" "}
@@ -258,13 +300,23 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
+              {!session && (
+                <button
+                  type="button"
+                  disabled={!canCreate}
+                  onClick={confirmCheckout}
+                  className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#6F3B24] px-6 text-sm font-semibold text-white hover:bg-[#552B19] disabled:bg-[#D1D5DB] disabled:text-[#6B7280]"
+                >
+                  Xác nhận giá và tạo phiên checkout
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!canPay}
-                onClick={() => router.push("/checkout/result?vnp_TxnRef=VNP2026121301")}
+                onClick={continueToPayment}
                 className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#6F3B24] px-6 text-sm font-semibold text-white transition hover:bg-[#552B19] disabled:cursor-not-allowed disabled:bg-[#D1D5DB] disabled:text-[#6B7280]"
               >
-                Thanh toán qua VNPAY Sandbox · {formatVnd(totalTodayVnd)}
+                VNPAY Sandbox (mô phỏng){validAddress && ` · ${formatVnd(totalVnd)}`}
               </button>
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-[#57504B]">
@@ -275,7 +327,7 @@ export default function CheckoutPage() {
                   <ShieldCheck className="h-3 w-3 text-[#2B5B44]" /> Đổi gói kỳ chưa chốt
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Lock className="h-3 w-3 text-[#2B5B44]" /> VNPAY Sandbox bảo mật
+                  <Lock className="h-3 w-3 text-[#2B5B44]" /> Thanh toán mô phỏng
                 </span>
               </div>
             </div>

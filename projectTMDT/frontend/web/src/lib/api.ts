@@ -12,26 +12,30 @@ export class ApiClientError extends Error {
   }
 }
 
-let cachedCsrf: { token: string; headerName: string } | null = null;
+type CsrfResponse = { token: string; headerName: string } | null;
+let cachedCsrf: CsrfResponse = null;
+let csrfRequest: Promise<CsrfResponse> | null = null;
 
 export function clearCsrfCache() {
   cachedCsrf = null;
+  csrfRequest = null;
 }
 
 export async function ensureCsrfToken(): Promise<{ token: string; headerName: string } | null> {
   if (cachedCsrf) return cachedCsrf;
-  try {
-    const res = await fetch("/api/v1/auth/csrf", {
-      credentials: "include",
-      cache: "no-store",
+  if (csrfRequest) return csrfRequest;
+  const request = fetch("/api/v1/auth/csrf", { credentials: "include", cache: "no-store" })
+    .then(async (response) => response.ok ? await response.json() as CsrfResponse : null)
+    .catch(() => null)
+    .then((data) => {
+      if (csrfRequest === request) {
+        cachedCsrf = data;
+        csrfRequest = null;
+      }
+      return data;
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { token: string; headerName: string };
-    cachedCsrf = data;
-    return data;
-  } catch {
-    return null;
-  }
+  csrfRequest = request;
+  return request;
 }
 
 export async function apiRequest<T>(
@@ -75,9 +79,15 @@ export async function apiRequest<T>(
   }
 
   const text = await res.text();
-  const parsed = text ? JSON.parse(text) : {};
+  let parsed;
+  try {
+    parsed = text ? JSON.parse(text) : {};
+  } catch {
+    throw new ApiClientError(res.status, { code: "INVALID_API_RESPONSE", message: "Không đọc được phản hồi từ máy chủ." });
+  }
 
   if (!res.ok) {
+    if (parsed.code === "CSRF_INVALID") clearCsrfCache();
     throw new ApiClientError(res.status, {
       code: parsed.code || `HTTP_${res.status}`,
       message: parsed.message || res.statusText,

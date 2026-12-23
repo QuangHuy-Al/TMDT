@@ -1,18 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Calendar, CheckCircle2, MapPin, ShieldAlert } from "lucide-react";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ApiSubscriptionHistory } from "@/components/ApiSubscriptionHistory";
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
 import { SAMPLE_ADDRESSES, SUBSCRIPTIONS } from "@/lib/mock-data";
 import { formatCycle, formatVnd } from "@/lib/format";
 
 type TabKey = "SUB_ACTIVE" | "SUB_PASTDUE" | "ADDRESSES" | "SETTINGS";
 type DialogType = "PLAN" | "DELIVERY" | "METHOD" | "PAUSE" | "RESUME" | "CANCEL" | null;
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/tai-khoan">) {
+  const { subscriptionId } = use(searchParams);
+  return API_CHECKOUT_ENABLED
+    ? <ApiSubscriptionHistory selectedId={typeof subscriptionId === "string" ? subscriptionId : undefined} />
+    : <DemoAccountPage />;
+}
+
+function DemoAccountPage() {
   const [tab, setTab] = useState<TabKey>("SUB_ACTIVE");
   const [dialog, setDialog] = useState<DialogType>(null);
   const [pastDueSubState, setPastDueSubState] = useState<"RETRYABLE" | "VERIFYING" | "OUT_OF_STOCK">("RETRYABLE");

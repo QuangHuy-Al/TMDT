@@ -1,0 +1,8 @@
+d1:
+  renewal:
+    demo: true
+    scan-interval: ${D1_DEMO_SCAN_INTERVAL:2s}
+    stock-recheck: ${D1_DEMO_STOCK_RECHECK:10s}
+    first-cutoff-delay: ${D1_DEMO_FIRST_CUTOFF_DELAY:1m}
+    retry-d2: ${D1_DEMO_D2_DELAY:1m}
+    retry-d5: ${D1_DEMO_D5_DELAY:2m}

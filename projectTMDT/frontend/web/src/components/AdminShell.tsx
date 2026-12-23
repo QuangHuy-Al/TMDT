@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
 import {
   BarChart3,
   Package,
@@ -31,7 +32,7 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const demoEnabled = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+  const demoEnabled = !API_CHECKOUT_ENABLED && process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
 
   return (
     <div className="min-h-screen bg-[#F4F5F7] text-[#111827] lg:flex">
@@ -59,7 +60,7 @@ export function AdminShell({
                   <Icon className="h-4 w-4" />
                   {item.label}
                 </span>
-                {item.badge ? (
+                {!API_CHECKOUT_ENABLED && item.badge ? (
                   <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 text-xs font-bold text-[#991B1B]">
                     {item.badge}
                   </span>
@@ -101,9 +102,9 @@ export function AdminShell({
             <h1 className="text-2xl font-bold text-[#111827]">{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-[#4B5563]">{subtitle}</p>}
           </div>
-          <span className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs font-medium text-[#4B5563] tabular-nums">
+          {!API_CHECKOUT_ENABLED && <span className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs font-medium text-[#4B5563] tabular-nums">
             Cập nhật lúc 18:20 (UTC+7)
-          </span>
+          </span>}
         </div>
         {children}
       </main>

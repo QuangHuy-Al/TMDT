@@ -1,19 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use, useState } from "react";
+import Link from "next/link";
 import { AdminShell } from "@/components/AdminShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { DELIVERY_ORDERS } from "@/lib/mock-data";
 import { formatVnd } from "@/lib/format";
 import type { DeliveryStatus } from "@/types/d1";
+import { adminReportHref, filterAdminOrders, readAdminFilters } from "@/lib/admin-report";
 
-export default function AdminOrdersPage() {
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
+import { ApiAdminOrders } from "@/components/ApiAdminHistory";
+import type { AdminQuery } from "@/lib/admin-api";
+
+export default function AdminOrdersPage({ searchParams }: PageProps<"/admin/don-hang">) {
+  const query = use(searchParams);
+  return API_CHECKOUT_ENABLED ? <ApiAdminOrders query={query} /> : <DemoOrders query={query} />;
+}
+
+function DemoOrders({ query }: { query: AdminQuery }) {
   const [orders, setOrders] = useState(DELIVERY_ORDERS);
-  const [selectedId, setSelectedId] = useState("ORD-002");
+  const filters = readAdminFilters(query);
+  const via = query.via === "subscriptions" || query.via === "dashboard" || query.via === "alert" ? query.via : undefined;
+  const sub = typeof query.sub === "string" ? query.sub : undefined;
+  const rows = filterAdminOrders(orders, via === "alert" ? {} : filters);
+  const requestedOrder = typeof query.order === "string" ? query.order : undefined;
+  const selected = requestedOrder ? rows.find((order) => order.orderId === requestedOrder) : rows[0];
 
-  const selected = orders.find((o) => o.orderId === selectedId) || orders[0];
+  const returnHref = via === "subscriptions"
+    ? `${adminReportHref("thue-bao", filters, { sub, via: "dashboard" })}#ho-so-thue-bao`
+    : adminReportHref("dashboard", filters);
 
   const updateStatus = (newStatus: DeliveryStatus) => {
+    if (!selected) return;
     setOrders((prev) =>
       prev.map((o) => (o.orderId === selected.orderId ? { ...o, status: newStatus } : o))
     );
@@ -22,8 +41,14 @@ export default function AdminOrdersPage() {
   return (
     <AdminShell
       title="Bảng đơn giao dùng chung & Vận hành"
-      subtitle="Dùng chung cho Drill-down Dashboard và xử lý giao hàng (bao gồm đơn #ORD-009 giao thất bại)."
+      subtitle="Theo dõi đơn đã thanh toán và cập nhật tiến độ giao hàng."
     >
+      {via && <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <Link href={returnHref} className="font-semibold text-[#6F3B24] underline">
+          {via === "subscriptions" ? "Về hồ sơ thuê bao" : "Về Dashboard"}
+        </Link>
+        {filters.segment && via !== "alert" && <span>Phân đoạn Sankey: Gói A → Gói B</span>}
+      </div>}
       <div className="overflow-x-auto rounded-2xl border border-[#E5E7EB] bg-white">
         <table className="w-full text-left text-xs tabular-nums">
           <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280]">
@@ -38,10 +63,10 @@ export default function AdminOrdersPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#F3F4F6]">
-            {orders.map((o) => (
+            {rows.map((o) => (
               <tr
                 key={o.orderId}
-                className={selected.orderId === o.orderId ? "bg-[#FAF7F2]" : ""}
+                className={selected?.orderId === o.orderId ? "bg-[#FAF7F2]" : ""}
               >
                 <td className="px-4 py-3 font-bold text-[#111827]">{o.orderNo}</td>
                 <td className="px-4 py-3">{o.subscriptionId}</td>
@@ -52,22 +77,25 @@ export default function AdminOrdersPage() {
                   <StatusBadge status={o.status} />
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(o.orderId)}
+                  <Link
+                    href={`${adminReportHref("don-hang", filters, { via, sub, order: o.orderId })}#chi-tiet-don`}
                     className="rounded-lg border border-[#6F3B24] px-3 py-1.5 text-xs font-semibold text-[#552B19]"
                   >
                     Chi tiết
-                  </button>
+                  </Link>
                 </td>
               </tr>
             ))}
+            {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-[#6B7280]">Không có đơn giao trong bộ lọc này.</td></tr>}
           </tbody>
         </table>
       </div>
 
-      {/* Order Detail Panel (100% synced with Customer for SUB-001 / ORD-002) */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-12">
+      {requestedOrder && !selected && <p role="status" className="mt-6 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+        Không tìm thấy đơn {requestedOrder} trong danh sách này.
+      </p>}
+
+      {selected && <div id="chi-tiet-don" className="mt-6 grid scroll-mt-6 gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-[#111827]">
@@ -161,7 +189,7 @@ export default function AdminOrdersPage() {
             </div>
           </div>
         </div>
-      </div>
+      </div>}
     </AdminShell>
   );
 }

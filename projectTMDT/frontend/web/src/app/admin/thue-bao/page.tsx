@@ -1,22 +1,36 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use } from "react";
 import Link from "next/link";
 import { ArrowLeft, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { StatusBadge } from "@/components/StatusBadge";
-import { SUBSCRIPTIONS } from "@/lib/mock-data";
+import { PLANS, SUBSCRIPTIONS } from "@/lib/mock-data";
 import { formatCycle, formatVnd } from "@/lib/format";
+import { adminReportHref, getTransitionCohort, matchesAdminPlan, readAdminFilters } from "@/lib/admin-report";
 
-export default function AdminSubscriptionsPage() {
-  const [segmentActive, setSegmentActive] = useState(true);
-  const [selectedId, setSelectedId] = useState("SUB-005");
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
+import { ApiAdminSubscriptions } from "@/components/ApiAdminHistory";
+import type { AdminQuery } from "@/lib/admin-api";
 
-  const rows = segmentActive
-    ? SUBSCRIPTIONS.filter((s) => s.subscriptionId === "SUB-005" || s.subscriptionId === "SUB-006")
-    : SUBSCRIPTIONS;
+export default function AdminSubscriptionsPage({ searchParams }: PageProps<"/admin/thue-bao">) {
+  const query = use(searchParams);
+  return API_CHECKOUT_ENABLED ? <ApiAdminSubscriptions query={query} /> : <DemoSubscriptions query={query} />;
+}
 
-  const selected = rows.find((s) => s.subscriptionId === selectedId) || rows[0];
+function DemoSubscriptions({ query }: { query: AdminQuery }) {
+  const filters = readAdminFilters(query);
+  const via = query.via === "dashboard" ? query.via : undefined;
+  const segmentActive = filters.segment === "PLAN_TRANSITION";
+  const cohort = segmentActive ? getTransitionCohort(filters).subscriptionIds : null;
+
+  const rows = SUBSCRIPTIONS.filter((subscription) => {
+    const plan = PLANS.find((entry) => entry.slug === subscription.planSlug);
+    return cohort ? cohort.has(subscription.subscriptionId) : matchesAdminPlan(filters, plan?.category, subscription.cycle);
+  });
+
+  const selected = typeof query.sub === "string" ? rows.find((s) => s.subscriptionId === query.sub) : rows[0];
+  const ordersPage = { via: "subscriptions", sub: selected?.subscriptionId };
 
   return (
     <AdminShell
@@ -26,27 +40,23 @@ export default function AdminSubscriptionsPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/admin/dashboard"
+            href={adminReportHref("dashboard", filters)}
             className="inline-flex items-center gap-1 rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#374151]"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Về Dashboard (Giữ bộ lọc)
           </Link>
           {segmentActive && (
-            <button
-              type="button"
-              onClick={() => {
-                setSegmentActive(false);
-                setSelectedId("SUB-001");
-              }}
+            <Link
+              href={adminReportHref("thue-bao", { ...filters, segment: undefined }, { via })}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#6F3B24] bg-[#F5EBE4] px-3 py-1 text-xs font-semibold text-[#552B19]"
             >
-              Phân đoạn Sankey: Gói A → Gói B (2 thuê bao · MRR 520.000 đ)
+              Phân đoạn Sankey: Gói A → Gói B ({rows.length} thuê bao)
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Link>
           )}
         </div>
         <Link
-          href="/admin/don-hang"
+          href={adminReportHref("don-hang", filters, ordersPage)}
           className="rounded-lg bg-[#6F3B24] px-3 py-1.5 text-xs font-semibold text-white"
         >
           Mở Bảng đơn giao dùng chung
@@ -71,7 +81,7 @@ export default function AdminSubscriptionsPage() {
             {rows.map((s) => (
               <tr
                 key={s.subscriptionId}
-                className={selected.subscriptionId === s.subscriptionId ? "bg-[#FAF7F2]" : ""}
+                className={selected?.subscriptionId === s.subscriptionId ? "bg-[#FAF7F2]" : ""}
               >
                 <td className="px-4 py-3 font-bold text-[#111827]">{s.subscriptionId}</td>
                 <td className="px-4 py-3">{s.customerName}</td>
@@ -84,22 +94,22 @@ export default function AdminSubscriptionsPage() {
                 </td>
                 <td className="px-4 py-3">{s.lastTransitionOn || "—"}</td>
                 <td className="px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(s.subscriptionId)}
+                  <Link
+                    href={`${adminReportHref("thue-bao", filters, { via, sub: s.subscriptionId })}#ho-so-thue-bao`}
                     className="rounded-lg border border-[#6F3B24] px-3 py-1.5 text-xs font-semibold text-[#552B19] hover:bg-[#F5EBE4]"
                   >
                     Xem hồ sơ
-                  </button>
+                  </Link>
                 </td>
               </tr>
             ))}
+            {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-[#6B7280]">Không có thuê bao trong bộ lọc này.</td></tr>}
           </tbody>
         </table>
       </div>
 
-      {/* Selected Subscription Detail (Opens exact SUB-005 when SUB-005 is selected!) */}
-      <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-6">
+      {query.sub && !selected && <p role="status" className="mt-6 text-sm text-[#991B1B]">Không tìm thấy thuê bao trong danh sách này.</p>}
+      {selected && <div id="ho-so-thue-bao" className="mt-6 scroll-mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-4">
           <div>
             <h2 className="text-lg font-bold text-[#111827]">
@@ -125,7 +135,7 @@ export default function AdminSubscriptionsPage() {
                 </div>
                 {per.orderId ? (
                   <Link
-                    href={`/admin/don-hang?order=${per.orderId}`}
+                    href={`${adminReportHref("don-hang", filters, { ...ordersPage, order: per.orderId })}#chi-tiet-don`}
                     className="rounded-lg bg-[#6F3B24] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Mở đơn #{per.orderId} →
@@ -145,7 +155,8 @@ export default function AdminSubscriptionsPage() {
                     <li key={a.attemptId}>
                       • Lần #{a.attemptNo} ({a.autoSlot || "Checkout"} · {a.startedAt}):{" "}
                       <strong className={a.status === "SUCCEEDED" ? "text-[#065F46]" : "text-[#991B1B]"}>
-                        {a.status === "SUCCEEDED" ? "Thành công — Đã ghi nhận thanh toán" : `Thất bại (${a.failureCode || "DECLINED"})`}
+                        {a.attemptId === per.appliedAttemptId ? "Thành công — Đã ghi nhận thanh toán"
+                          : a.status === "FAILED" ? `Thất bại (${a.failureCode || "DECLINED"})` : a.status}
                       </strong>
                     </li>
                   ))}
@@ -154,7 +165,7 @@ export default function AdminSubscriptionsPage() {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
     </AdminShell>
   );
 }

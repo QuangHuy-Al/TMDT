@@ -1,104 +1,83 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { use, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type * as echarts from "echarts";
 import { AlertTriangle, Info, X } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { EChartBox } from "@/components/EChartBox";
 import { formatVnd } from "@/lib/format";
+import {
+  adminReportHref, DEMO_REPORT_RANGE, getDemoMrr, getTransitionCohort, readAdminFilters,
+} from "@/lib/admin-report";
+import type { AdminFilters } from "@/lib/admin-report";
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
+import { ApiAdminDashboard } from "@/components/ApiAdminDashboard";
+import type { AdminQuery } from "@/lib/admin-api";
 
-export default function AdminDashboardPage() {
-  const [sankeyFiltered, setSankeyFiltered] = useState(true);
-  const [planFilter, setPlanFilter] = useState("ALL");
-  const [cycleFilter, setCycleFilter] = useState("ALL");
+export default function AdminDashboardPage({ searchParams }: PageProps<"/admin/dashboard">) {
+  const query = use(searchParams);
+  return API_CHECKOUT_ENABLED ? <ApiAdminDashboard query={query} /> : <DemoDashboard query={query} />;
+}
+
+function DemoDashboard({ query }: { query: AdminQuery }) {
+  const router = useRouter();
+  const filters = readAdminFilters(query, DEMO_REPORT_RANGE);
+  const sankeyFiltered = filters.segment === "PLAN_TRANSITION";
+  const cohort = getTransitionCohort(filters);
+  const mrr = getDemoMrr(filters);
+  const latestMrr = mrr.at(-1);
   const [churnTab, setChurnTab] = useState<"PAID_PERIOD" | "CYCLE">("PAID_PERIOD");
 
-  const clearAllFilters = () => {
-    setSankeyFiltered(false);
-    setPlanFilter("ALL");
-    setCycleFilter("ALL");
+  function updateFilters(changes: Partial<AdminFilters>) {
+    router.replace(adminReportHref("dashboard", { ...filters, ...changes }), { scroll: false });
+  }
+
+  const sankeyOption: echarts.EChartsOption = {
+    tooltip: {
+      trigger: "item",
+      formatter: (params: unknown) => {
+        const point = params as { dataType?: string };
+        return point.dataType === "edge"
+          ? `Gói A → Gói B<br/>Số lượt chuyển: ${cohort.count}<br/>Thuê bao duy nhất: ${cohort.subscriptionIds.size}`
+          : "";
+      },
+    },
+    series: [{
+      type: "sankey",
+      left: 10,
+      right: 110,
+      top: 10,
+      bottom: 10,
+      emphasis: { focus: "adjacency" },
+      data: [
+        { name: "Gói A (Cà phê 240k)", itemStyle: { color: "#6F3B24" } },
+        { name: "Gói B (Mix 260k)", itemStyle: { color: "#B45309" } },
+      ],
+      links: [{
+        source: "Gói A (Cà phê 240k)",
+        target: "Gói B (Mix 260k)",
+        value: cohort.count,
+        lineStyle: { color: "#6F3B24", opacity: sankeyFiltered ? 0.85 : 0.45 },
+      }],
+      label: { fontSize: 12, color: "#1F1B18" },
+    }],
   };
 
-  // Sankey Option (3 lượt chuyển của 2 thuê bao: SUB-005 & SUB-006)
-  const sankeyOption: echarts.EChartsOption = useMemo(
-    () => ({
-      tooltip: {
-        trigger: "item",
-        formatter: (params: unknown) => {
-          const p = params as { data?: { source?: string; target?: string; value?: number; subs?: number } };
-          if (p.data?.source && p.data?.target) {
-            return `<strong>${p.data.source} → ${p.data.target}</strong><br/>Số lượt chuyển: ${p.data.value}<br/>Thuê bao duy nhất: ${p.data.subs}`;
-          }
-          return "";
-        },
-      },
-      series: [
-        {
-          type: "sankey",
-          left: 10,
-          right: 110,
-          top: 10,
-          bottom: 10,
-          emphasis: { focus: "adjacency" },
-          data: [
-            { name: "Gói A (Cà phê 240k)", itemStyle: { color: "#6F3B24" } },
-            { name: "Gói Trà (220k)", itemStyle: { color: "#2B5B44" } },
-            { name: "Gói B (Mix 260k)", itemStyle: { color: "#B45309" } },
-            { name: "Giữ nguyên gói", itemStyle: { color: "#9CA3AF" } },
-          ],
-          links: [
-            {
-              source: "Gói A (Cà phê 240k)",
-              target: "Gói B (Mix 260k)",
-              value: 3,
-              subs: 2,
-              lineStyle: { color: "#6F3B24", opacity: sankeyFiltered ? 0.85 : 0.45 },
-            },
-            {
-              source: "Gói Trà (220k)",
-              target: "Gói B (Mix 260k)",
-              value: 2,
-              subs: 2,
-              lineStyle: { color: "#2B5B44", opacity: sankeyFiltered ? 0.2 : 0.4 },
-            },
-            {
-              source: "Gói A (Cà phê 240k)",
-              target: "Giữ nguyên gói",
-              value: 6,
-              subs: 6,
-              lineStyle: { color: "#D1D5DB", opacity: sankeyFiltered ? 0.15 : 0.35 },
-            },
-          ],
-          label: { fontSize: 12, color: "#1F1B18" },
-        },
-      ],
-    }),
-    [sankeyFiltered]
-  );
-
-  // Cross-filtered MRR Chart
-  const mrrOption: echarts.EChartsOption = useMemo(
-    () => ({
-      tooltip: { trigger: "axis" },
-      grid: { left: 68, right: 20, top: 24, bottom: 32 },
-      xAxis: { type: "category", data: ["T03/26", "T04/26", "T05/26", "T06/26"] },
-      yAxis: {
-        type: "value",
-        axisLabel: { formatter: (v: number) => `${(v / 1000).toLocaleString("vi-VN")}k` },
-      },
-      series: [
-        {
-          name: sankeyFiltered ? "MRR phân đoạn (SUB-005 & SUB-006)" : "MRR toàn hệ thống",
-          type: "bar",
-          barWidth: 34,
-          itemStyle: { color: "#6F3B24", borderRadius: [6, 6, 0, 0] },
-          data: sankeyFiltered ? [240000, 480000, 500000, 520000] : [9800000, 11400000, 12900000, 14200000],
-        },
-      ],
-    }),
-    [sankeyFiltered]
-  );
+  const mrrOption: echarts.EChartsOption = {
+    tooltip: { trigger: "axis", valueFormatter: (value) => typeof value === "number" ? formatVnd(value) : "—" },
+    grid: { left: 68, right: 20, top: 24, bottom: 32 },
+    xAxis: { type: "category", data: mrr.map(({ date }) => `T${date.slice(5, 7)}/${date.slice(2, 4)}`) },
+    yAxis: { type: "value", axisLabel: { formatter: (value: number) => `${(value / 1000).toLocaleString("vi-VN")}k` } },
+    series: [{
+      name: "MRR mẫu",
+      type: "bar",
+      barWidth: 34,
+      itemStyle: { color: "#6F3B24", borderRadius: [6, 6, 0, 0] },
+      data: mrr.map((month) => month.mrr),
+    }],
+  };
 
   // Churn Chart (Theo chu kỳ vs Theo kỳ đã trả)
   const churnOption: echarts.EChartsOption = useMemo(
@@ -163,12 +142,22 @@ export default function AdminDashboardPage() {
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-semibold text-[#374151]">Bộ lọc (UTC+7):</span>
-          <span className="rounded-lg border border-[#D1D5DB] bg-[#F9FAFB] px-3 py-2 font-medium tabular-nums">
-            01/03/2026 – 30/06/2026
-          </span>
+          <label className="flex items-center gap-1">
+            Từ ngày
+            <input type="date" value={filters.from} max={filters.to}
+              onChange={(event) => updateFilters({ from: event.target.value })}
+              className="h-9 rounded-lg border border-[#D1D5DB] bg-white px-2" />
+          </label>
+          <label className="flex items-center gap-1">
+            Đến ngày
+            <input type="date" value={filters.to} min={filters.from}
+              onChange={(event) => updateFilters({ to: event.target.value })}
+              className="h-9 rounded-lg border border-[#D1D5DB] bg-white px-2" />
+          </label>
           <select
-            value={planFilter}
-            onChange={(e) => setPlanFilter(e.target.value)}
+            aria-label="Gói thuê bao"
+            value={filters.plan ?? "ALL"}
+            onChange={(event) => updateFilters({ plan: readAdminFilters({ plan: event.target.value }).plan })}
             className="h-9 rounded-lg border border-[#D1D5DB] bg-white px-2.5 text-xs font-medium"
           >
             <option value="ALL">Tất cả gói</option>
@@ -177,8 +166,9 @@ export default function AdminDashboardPage() {
             <option value="MIX">Hộp Mix Cà Phê &amp; Trà (260.000 đ)</option>
           </select>
           <select
-            value={cycleFilter}
-            onChange={(e) => setCycleFilter(e.target.value)}
+            aria-label="Chu kỳ"
+            value={filters.cycle ?? "ALL"}
+            onChange={(event) => updateFilters({ cycle: readAdminFilters({ cycle: event.target.value }).cycle })}
             className="h-9 rounded-lg border border-[#D1D5DB] bg-white px-2.5 text-xs font-medium"
           >
             <option value="ALL">Mọi chu kỳ</option>
@@ -192,21 +182,22 @@ export default function AdminDashboardPage() {
           {sankeyFiltered && (
             <button
               type="button"
-              onClick={() => setSankeyFiltered(false)}
+              onClick={() => updateFilters({ segment: undefined })}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#6F3B24] bg-[#F5EBE4] px-3 py-1 text-xs font-semibold text-[#552B19]"
             >
-              Phân đoạn Sankey: Gói A → Gói B (SUB-005, SUB-006)
+              Phân đoạn Sankey: Gói A → Gói B
               <X className="h-3.5 w-3.5" />
             </button>
           )}
-          {(sankeyFiltered || planFilter !== "ALL" || cycleFilter !== "ALL") && (
-            <button
-              type="button"
-              onClick={clearAllFilters}
+          {(sankeyFiltered || filters.plan || filters.cycle || filters.from !== DEMO_REPORT_RANGE.from || filters.to !== DEMO_REPORT_RANGE.to) && (
+            <Link
+              href="/admin/dashboard"
+              replace
+              scroll={false}
               className="text-xs font-semibold text-[#991B1B] underline"
             >
               Xóa tất cả
-            </button>
+            </Link>
           )}
         </div>
       </div>
@@ -215,13 +206,10 @@ export default function AdminDashboardPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4 tabular-nums">
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <div className="flex items-center justify-between text-xs text-[#6B7280]">
-            <span>{sankeyFiltered ? "MRR phân đoạn đang lọc" : "MRR toàn hệ thống"}</span>
-            <span className="rounded-full bg-[#ECFDF3] px-2 py-0.5 font-semibold text-[#065F46]">
-              +8,4%
-            </span>
+            <span>{sankeyFiltered ? "MRR phân đoạn đang lọc" : "MRR theo bộ lọc"}</span>
           </div>
           <p className="mt-2 text-2xl font-bold text-[#6F3B24]">
-            {formatVnd(sankeyFiltered ? 520000 : 14200000)}
+            {latestMrr ? formatVnd(latestMrr.mrr) : "Chưa có dữ liệu"}
           </p>
           <p className="mt-1 flex items-center gap-1 text-[11px] text-[#6B7280]">
             <Info className="h-3 w-3" /> Giá hộp định kỳ (quy đổi 2 tuần = 26/12, tách phí ship)
@@ -230,11 +218,11 @@ export default function AdminDashboardPage() {
 
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <span className="text-xs text-[#6B7280]">
-            {sankeyFiltered ? "Thuê bao duy nhất (Phân đoạn)" : "Thuê bao hoạt động (Toàn hệ thống)"}
+            {sankeyFiltered ? "Thuê bao duy nhất (Phân đoạn)" : "Thuê bao hoạt động theo bộ lọc"}
           </span>
-          <p className="mt-2 text-2xl font-bold text-[#111827]">{sankeyFiltered ? "2" : "54"}</p>
+          <p className="mt-2 text-2xl font-bold text-[#111827]">{sankeyFiltered ? cohort.subscriptionIds.size : latestMrr?.activeCount ?? "—"}</p>
           <p className="mt-1 text-[11px] text-[#6B7280]">
-            {sankeyFiltered ? "SUB-005 & SUB-006 (Mix 260k/tháng)" : "Không tính Chờ kích hoạt / Bỏ dở"}
+            {sankeyFiltered ? [...cohort.subscriptionIds].join(", ") : "Số thuê bao ở cuối tháng gần nhất trong khoảng chọn"}
           </p>
         </div>
 
@@ -262,25 +250,26 @@ export default function AdminDashboardPage() {
             <div>
               <h2 className="text-base font-bold text-[#111827]">Sankey chuyển gói</h2>
               <p className="text-xs text-[#6B7280]">
-                Bấm luồng để lọc chéo MRR: <strong>3 lượt chuyển · 2 thuê bao duy nhất</strong>
+                <strong>{cohort.count} lượt chuyển · {cohort.subscriptionIds.size} thuê bao duy nhất</strong>
               </p>
             </div>
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setSankeyFiltered((v) => !v)}
-                className="rounded-lg border border-[#6F3B24] bg-[#F5EBE4] px-2.5 py-1.5 text-xs font-semibold text-[#552B19]"
+                disabled={!cohort.count && !sankeyFiltered}
+                onClick={() => updateFilters({ segment: sankeyFiltered ? undefined : "PLAN_TRANSITION" })}
+                className="rounded-lg border border-[#6F3B24] bg-[#F5EBE4] px-2.5 py-1.5 text-xs font-semibold text-[#552B19] disabled:opacity-50"
               >
                 {sankeyFiltered ? "Đang lọc A → B" : "Chọn luồng A → B"}
               </button>
               <Link
-                href="/admin/thue-bao?segment=PLAN_TRANSITION"
+                href={adminReportHref("thue-bao", filters, { via: "dashboard" })}
                 className="rounded-lg bg-[#6F3B24] px-2.5 py-1.5 text-xs font-semibold text-white"
               >
-                Xem 2 thuê bao
+                {sankeyFiltered ? `Xem ${cohort.subscriptionIds.size} thuê bao` : "Xem thuê bao"}
               </Link>
               <Link
-                href="/admin/don-hang"
+                href={adminReportHref("don-hang", filters, { via: "dashboard" })}
                 className="rounded-lg border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#374151]"
               >
                 Xem đơn
@@ -288,19 +277,23 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="mt-2">
-            <EChartBox option={sankeyOption} onChartClick={() => setSankeyFiltered(true)} />
+            {cohort.count > 0 ? <EChartBox option={sankeyOption} onChartClick={(event) => {
+              if ((event as { dataType?: string }).dataType === "edge" && !sankeyFiltered) {
+                updateFilters({ segment: "PLAN_TRANSITION" });
+              }
+            }} /> : <p className="py-8 text-sm text-[#6B7280]">Không có lượt chuyển gói trong bộ lọc này.</p>}
           </div>
         </div>
 
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <h2 className="text-base font-bold text-[#111827]">
-            MRR theo tháng {sankeyFiltered ? "(Lọc chéo: SUB-005 & SUB-006 = 520.000 đ)" : "(Toàn hệ thống)"}
+            MRR theo tháng {sankeyFiltered ? "(Lọc chéo Sankey)" : "(Theo bộ lọc)"}
           </h2>
           <p className="text-xs text-[#6B7280]">
-            Tổng giá định kỳ thuê bao ACTIVE cuối tháng (tách phí ship &amp; ưu đãi một lần).
+            Dữ liệu mẫu cuối tháng, tách phí giao và ưu đãi một lần.
           </p>
           <div className="mt-2">
-            <EChartBox option={mrrOption} />
+            {mrr.length > 0 ? <EChartBox option={mrrOption} /> : <p className="py-8 text-sm text-[#6B7280]">Không có số liệu cuối tháng trong khoảng đã chọn.</p>}
           </div>
         </div>
       </div>
@@ -408,7 +401,7 @@ export default function AdminDashboardPage() {
                   <p className="text-[#7F1D1D]">Không liên lạc được người nhận sau 2 lần gọi.</p>
                 </div>
               </div>
-              <Link href="/admin/don-hang?order=ORD-009" className="shrink-0 font-semibold text-[#991B1B] underline">
+              <Link href={`${adminReportHref("don-hang", filters, { via: "alert", order: "ORD-009" })}#chi-tiet-don`} className="shrink-0 font-semibold text-[#991B1B] underline">
                 Mở đơn →
               </Link>
             </li>

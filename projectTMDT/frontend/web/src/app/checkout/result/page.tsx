@@ -1,90 +1,100 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
+import { getCheckoutPrice, resolveDemoPayment, useDemoCheckouts } from "@/lib/checkout-demo";
+import { formatVnd } from "@/lib/format";
+import { useBrowserReady } from "@/lib/session-state";
+import { ApiCheckoutResult } from "@/components/ApiCheckoutResult";
+import { API_CHECKOUT_ENABLED } from "@/lib/checkout-api";
 
-type ResultState = "PAID" | "VERIFYING" | "FAILED" | "NEEDS_REVIEW";
+export default function CheckoutResultPage({ searchParams }: PageProps<"/checkout/result">) {
+  const { vnp_TxnRef: txnRef } = use(searchParams);
+  const ref = typeof txnRef === "string" ? txnRef : undefined;
+  return API_CHECKOUT_ENABLED ? <ApiCheckoutResult key={ref} txnRef={ref} /> : <DemoCheckoutResult txnRef={ref} />;
+}
 
-export default function CheckoutResultPage() {
-  const [state, setState] = useState<ResultState>("PAID");
+function DemoCheckoutResult({ txnRef }: { txnRef?: string }) {
+  const checkouts = useDemoCheckouts();
+  const browserReady = useBrowserReady();
+  const checkout = checkouts.find((item) => item.attempts.some((attempt) => attempt.txnRef === txnRef));
+  const attempt = checkout?.attempts.find((item) => item.txnRef === txnRef);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    if (attempt?.status !== "FAILED") return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [attempt?.status]);
+
+  const state = attempt?.status;
+  const order = attempt?.order;
+  const orderHref = order && `/tai-khoan/don-hang/${encodeURIComponent(order.orderId)}`;
+  const mayRetry = checkout && now > 0 && now < checkout.expiresAt && checkouts.at(-1) === checkout
+    && checkout.attempts.at(-1) === attempt;
+  const totalVnd = checkout && getCheckoutPrice(checkout.cart, checkout.address.shippingVnd, checkout.promotionAlreadyUsed).totalVnd;
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <StoreHeader />
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        {/* Demo state switcher */}
-        <div className="mb-6 flex flex-wrap gap-2">
-          {(
-            [
-              ["PAID", "Thành công (#ORD-001)"],
-              ["VERIFYING", "Đang xác minh (Return trước IPN)"],
-              ["FAILED", "Thất bại (Còn hạn)"],
-              ["NEEDS_REVIEW", "Cần đối soát (Tiền về muộn)"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setState(key)}
-              className={`min-h-[40px] rounded-full border px-3.5 text-xs font-semibold ${
-                state === key
-                  ? "border-[#6F3B24] bg-[#6F3B24] text-white"
-                  : "border-[#E5E0D8] bg-white text-[#57504B]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
         <div className="rounded-2xl border border-[#E5E0D8] bg-white p-6 shadow-xs sm:p-8">
-          {state === "PAID" && (
+          {!attempt && (
+            <>
+              <h1 className="text-2xl font-bold text-[#1F1B18]">
+                {browserReady ? "Không tìm thấy giao dịch" : "Đang đọc kết quả giao dịch"}
+              </h1>
+              {browserReady && <Link href="/checkout" className="mt-4 inline-block font-semibold text-[#6F3B24] underline">Về checkout</Link>}
+            </>
+          )}
+
+          {state === "PAID" && order && orderHref && (
             <>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF3] px-3 py-1 text-xs font-semibold text-[#065F46]">
                 <CheckCircle2 className="h-4 w-4" /> Thanh toán thành công
               </span>
               <h1 className="mt-4 text-2xl font-bold text-[#1F1B18]">
-                Cảm ơn bạn! Thuê bao SUB-001 đã được kích hoạt
+                Thanh toán mô phỏng thành công
               </h1>
               <div className="mt-5 grid gap-3 rounded-xl bg-[#FAF7F2] p-4 text-sm tabular-nums sm:grid-cols-2">
                 <div>
                   <p className="text-xs text-[#6E6660]">Mã đơn giao</p>
-                  <p className="font-bold text-[#1F1B18]">#ORD-001 (Kỳ #1)</p>
+                  <p className="font-bold text-[#1F1B18]">{order.orderNo} (Kỳ #{order.sequenceNo})</p>
                 </div>
                 <div>
                   <p className="text-xs text-[#6E6660]">Mã giao dịch VNPAY</p>
-                  <p className="font-bold text-[#1F1B18]">VNP2026121301</p>
+                  <p className="break-all font-bold text-[#1F1B18]">{order.txnRef}</p>
                 </div>
                 <div>
                   <p className="text-xs text-[#6E6660]">Tổng đã thanh toán</p>
-                  <p className="font-bold text-[#6F3B24]">185.000 đ</p>
+                  <p className="font-bold text-[#6F3B24]">{formatVnd(order.totalVnd)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-[#6E6660]">Ngày giao dự kiến</p>
-                  <p className="font-bold text-[#1F1B18]">15/12/2026</p>
+                  <p className="font-bold text-[#1F1B18]">{order.promisedDeliveryOn}</p>
                 </div>
               </div>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  href="/tai-khoan/don-hang/ORD-001"
+                  href={orderHref}
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#6F3B24] px-5 text-sm font-semibold text-white hover:bg-[#552B19]"
                 >
-                  Mở đơn #ORD-001
+                  Mở đơn {order.orderNo}
                 </Link>
                 <Link
-                  href="/tai-khoan/don-hang/ORD-001?pdf=1"
+                  href={`${orderHref}?pdf=1#chung-tu`}
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[#6F3B24] bg-[#F5EBE4] px-5 text-sm font-semibold text-[#552B19]"
                 >
-                  Xem / Tải PDF chứng từ CT-2026-0001
+                  Xem / Tải PDF chứng từ {order.documentNo}
                 </Link>
               </div>
             </>
           )}
 
-          {state === "VERIFYING" && (
+          {state === "VERIFYING" && attempt && (
             <>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#1E40AF]">
                 <Loader2 className="h-4 w-4 animate-spin" /> Đang xác minh
@@ -93,16 +103,21 @@ export default function CheckoutResultPage() {
                 Đang chờ xác nhận thanh toán từ VNPAY...
               </h1>
               <p className="mt-2 text-sm text-[#57504B]">
-                Trình duyệt quay về trước thông báo máy chủ (IPN). Hệ thống tự động kiểm tra lại
-                trạng thái giao dịch và khóa thao tác tạo lần thu mới để tránh trừ tiền trùng.
+                Lượt thanh toán VNPAY Sandbox đang được mô phỏng. Khi chưa có kết quả IPN,
+                phiên checkout khóa thao tác tạo lần thu mới.
               </p>
-              <button
-                type="button"
-                onClick={() => setState("PAID")}
-                className="mt-6 inline-flex min-h-[46px] items-center justify-center rounded-xl bg-[#1E40AF] px-5 text-sm font-semibold text-white"
-              >
-                Kiểm tra lại trạng thái
-              </button>
+              <div className="mt-6 flex flex-wrap gap-2">
+                {([
+                  ["PAID", "Mô phỏng IPN thành công"],
+                  ["FAILED", "Mô phỏng thanh toán thất bại"],
+                  ["LATE_SUCCESS", "Mô phỏng tiền đến muộn"],
+                ] as const).map(([outcome, label]) => (
+                  <button key={outcome} type="button" onClick={() => resolveDemoPayment(attempt.txnRef, outcome)}
+                    className="min-h-[44px] rounded-xl border border-[#D1D5DB] px-4 text-sm font-semibold text-[#1F1B18] hover:bg-[#FAF7F2]">
+                    {label}
+                  </button>
+                ))}
+              </div>
             </>
           )}
 
@@ -115,14 +130,14 @@ export default function CheckoutResultPage() {
                 Giao dịch không thành công
               </h1>
               <p className="mt-2 text-sm text-[#57504B]">
-                Thuê bao chưa được kích hoạt và ưu đãi 50% vẫn còn khả dụng. Phiên giữ hàng vẫn còn
-                hiệu lực — bạn có thể quay lại thử thanh toán lần nữa.
+                {mayRetry ? "Phiên giữ hàng còn hạn. Bạn có thể quay lại thử thanh toán lần nữa."
+                  : "Mở checkout để xem trạng thái phiên giữ hàng."}
               </p>
               <Link
                 href="/checkout"
                 className="mt-6 inline-flex min-h-[46px] items-center justify-center rounded-xl bg-[#991B1B] px-5 text-sm font-semibold text-white"
               >
-                Thử lại thanh toán
+                {mayRetry ? "Thử lại thanh toán" : "Về checkout"}
               </Link>
             </>
           )}
@@ -136,9 +151,8 @@ export default function CheckoutResultPage() {
                 Đã ghi nhận khoản thu sau khi phiên giữ hàng hết hạn
               </h1>
               <p className="mt-2 text-sm text-[#57504B]">
-                Mã giao dịch <strong>VNP12345</strong> (185.000 đ) đang được đội ngũ quản trị đối
-                soát để xác nhận giao bù hoặc hoàn toàn bộ tiền. Nút thanh toán lại đã được khóa để
-                bảo vệ bạn khỏi thu trùng.
+                Giao dịch <strong className="break-all">{attempt?.txnRef}</strong> ({formatVnd(totalVnd ?? 0)})
+                đang chờ quyết định giao bù hoặc hoàn tiền. Thao tác thu lại đã bị khóa.
               </p>
               <button
                 type="button"

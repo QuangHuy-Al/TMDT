@@ -7,6 +7,8 @@ import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
 import { PLANS } from "@/lib/mock-data";
 import { formatVnd } from "@/lib/format";
+import { apiRequest } from "@/lib/api";
+import { API_CHECKOUT_ENABLED, errorMessage } from "@/lib/checkout-api";
 
 const STEPS = [
   {
@@ -61,6 +63,8 @@ export default function QuizPage() {
     flavor: "CHOCO",
   });
   const [completed, setCompleted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const currentStep = STEPS[stepIdx];
   const progress = Math.round(((stepIdx + 1) / STEPS.length) * 100);
@@ -73,12 +77,24 @@ export default function QuizPage() {
     setAnswers((prev) => ({ ...prev, [currentStep.id]: val }));
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (stepIdx < STEPS.length - 1) {
       setStepIdx((s) => s + 1);
-    } else {
-      setCompleted(true);
+      return;
     }
+    if (API_CHECKOUT_ENABLED) {
+      setSubmitting(true);
+      setError("");
+      try {
+        await apiRequest("/api/v1/quiz-results", { method: "POST", body: { quizVersion: 1, answers } });
+      } catch (failure) {
+        setError(errorMessage(failure));
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+    setCompleted(true);
   };
 
   return (
@@ -90,7 +106,7 @@ export default function QuizPage() {
             <div className="flex items-center justify-between text-xs font-semibold text-[#57504B]">
               <button
                 type="button"
-                disabled={stepIdx === 0}
+                disabled={stepIdx === 0 || submitting}
                 onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
                 className="inline-flex min-h-[44px] items-center gap-1 disabled:opacity-40"
               >
@@ -122,6 +138,7 @@ export default function QuizPage() {
                   <button
                     key={opt.value}
                     type="button"
+                    disabled={submitting}
                     onClick={() => handleSelect(opt.value)}
                     className={`flex min-h-[64px] w-full items-center gap-4 rounded-xl border p-4 text-left transition ${
                       active
@@ -147,12 +164,14 @@ export default function QuizPage() {
               })}
             </div>
 
+            {error && <p role="alert" className="mt-4 text-sm text-[#991B1B]">{error}</p>}
             <button
               type="button"
               onClick={handleNext}
-              className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#6F3B24] px-6 text-sm font-semibold text-white hover:bg-[#552B19]"
+              disabled={submitting}
+              className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#6F3B24] px-6 text-sm font-semibold text-white hover:bg-[#552B19] disabled:opacity-50"
             >
-              {stepIdx < STEPS.length - 1 ? "Tiếp tục →" : "Xem gói gợi ý cho bạn"}
+              {submitting ? "Đang lưu kết quả…" : stepIdx < STEPS.length - 1 ? "Tiếp tục →" : "Xem gói gợi ý cho bạn"}
             </button>
           </div>
         ) : noExactMatch ? (

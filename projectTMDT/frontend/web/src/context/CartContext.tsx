@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState } from "react";
 import type { BillingCycle } from "@/types/d1";
 import { PLANS } from "@/lib/mock-data";
+import { createSessionState } from "@/lib/session-state";
 
 export interface CartAddonItem {
   skuId: string;
@@ -51,9 +52,11 @@ const defaultCart: CartState = {
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
+const cartStore = createSessionState("d1_cart_v1", defaultCart);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<CartState>(defaultCart);
+  const cart = cartStore.useValue();
+  const setCart = cartStore.set;
   const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [userName, setUserName] = useState("Nguyễn Văn A");
 
